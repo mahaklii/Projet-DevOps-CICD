@@ -17,6 +17,10 @@ function getTasks() {
   return tasks;
 }
 
+function getTaskById(id) {
+  return tasks.find((task) => task.id === Number(id)) || null;
+}
+
 function addTask(title, description) {
   const task = {
     id: Date.now(),
@@ -30,7 +34,7 @@ function addTask(title, description) {
 }
 
 function updateTask(id, data) {
-  const task = tasks.find((t) => t.id === Number(id));
+  const task = getTaskById(id);
 
   if (!task) return null;
 
@@ -44,13 +48,14 @@ function updateTask(id, data) {
 function deleteTask(id) {
   const initialLength = tasks.length;
 
-  tasks = tasks.filter((t) => t.id !== Number(id));
+  tasks = tasks.filter((task) => task.id !== Number(id));
 
   return tasks.length < initialLength;
 }
 
 module.exports = {
   getTasks,
+  getTaskById,
   addTask,
   updateTask,
   deleteTask,
