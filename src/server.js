@@ -1,12 +1,18 @@
 const express = require("express");
 
-const { getTasks, addTask, updateTask, deleteTask } = require("./tasks");
+const {
+  getTasks,
+  getTaskById,
+  addTask,
+  updateTask,
+  deleteTask,
+} = require("./tasks");
 
 const app = express();
 
 app.use(express.json());
 
-// Health check
+// Health Check
 app.get("/health", (req, res) => {
   res.status(200).json({
     status: "Passed",
@@ -19,7 +25,20 @@ app.get("/api/tasks", (req, res) => {
   res.json(getTasks());
 });
 
-// Add a task
+// Get task by ID
+app.get("/api/tasks/:id", (req, res) => {
+  const task = getTaskById(req.params.id);
+
+  if (!task) {
+    return res.status(404).json({
+      message: "Task not found",
+    });
+  }
+
+  res.json(task);
+});
+
+// Create a new task
 app.post("/api/tasks", (req, res) => {
   const { title, description } = req.body;
 
@@ -62,6 +81,7 @@ app.delete("/api/tasks/:id", (req, res) => {
   });
 });
 
+// Start server
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, "0.0.0.0", () => {

@@ -1,3 +1,4 @@
+
 # Stage 1: Dependencies
 FROM node:22-alpine AS dependencies
 
@@ -16,6 +17,7 @@ ENV NODE_ENV=production
 ENV PORT=3000
 
 COPY --from=dependencies /app/node_modules ./node_modules
+
 COPY src ./src
 
 EXPOSE 3000
