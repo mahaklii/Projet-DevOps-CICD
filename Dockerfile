@@ -1,6 +1,8 @@
 
+ARG NODE_VERSION=22
+
 # Stage 1: Dependencies
-FROM node:22-alpine AS dependencies
+FROM node:${NODE_VERSION}-alpine AS dependencies
 
 WORKDIR /app
 
@@ -9,7 +11,7 @@ COPY package*.json ./
 RUN npm ci --omit=dev
 
 # Stage 2: Production
-FROM node:22-alpine AS production
+FROM node:${NODE_VERSION}-alpine AS production
 
 WORKDIR /app
 
