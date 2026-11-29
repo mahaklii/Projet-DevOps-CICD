@@ -1,4 +1,3 @@
-
 pipeline {
     agent any
 
@@ -133,7 +132,49 @@ pipeline {
             }
         }
 
-        stage('7 - Archive Artifacts') {
+        stage('7 - Deployment') {
+            when {
+                branch 'dev'
+            }
+
+            steps {
+                bat 'docker pull mahaklii/task-manager:latest'
+
+                script {
+                    bat(
+                        returnStatus: true,
+                        script: 'docker rm -f task-manager-deploy 2>NUL'
+                    )
+
+                    bat 'docker run -d --name task-manager-deploy -p 3000:3000 --restart unless-stopped mahaklii/task-manager:latest'
+                }
+            }
+        }
+
+        stage('8 - Verify Deployment') {
+            when {
+                branch 'dev'
+            }
+
+            steps {
+                bat 'powershell -NoProfile -Command "Start-Sleep -Seconds 10"'
+
+                script {
+                    def result = bat(
+                        returnStatus: true,
+                        script: 'set PORT=3000 && npm test'
+                    )
+
+                    if (result != 0) {
+                        error('DEPLOYMENT TEST FAILED')
+                    }
+                }
+
+                echo 'DEPLOYMENT: SUCCESS'
+            }
+        }
+
+        stage('9 - Archive Artifacts') {
             steps {
                 script {
                     writeFile(
@@ -143,8 +184,7 @@ Build: ${env.BUILD_NUMBER}
 Branch: ${env.BRANCH_NAME}
 Pull Request: ${env.CHANGE_ID ?: 'N/A'}
 Tag: ${env.TAG_NAME ?: 'N/A'}
-Docker Image: ${env.APP_IMAGE}
-Docker Hub: mahaklii/task-manager
+Docker Image: mahaklii/task-manager:latest
 Result: PASSED
 """
                     )
@@ -157,7 +197,7 @@ Result: PASSED
             }
         }
 
-        stage('8 - Cleanup') {
+        stage('10 - Cleanup') {
             steps {
                 script {
                     bat(
