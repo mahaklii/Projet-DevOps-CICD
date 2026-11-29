@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -13,6 +14,7 @@ pipeline {
     }
 
     stages {
+
         stage('1 - Checkout') {
             steps {
                 checkout scm
@@ -26,7 +28,7 @@ pipeline {
                 bat 'docker --version'
                 bat 'npm ci'
                 bat 'if not exist artifacts mkdir artifacts'
-                
+
                 script {
                     if (env.CHANGE_ID) {
                         env.CONTAINER_NAME = 'task-manager-pr-test'
@@ -66,8 +68,10 @@ pipeline {
         stage('4 - Run Docker') {
             steps {
                 script {
-                    bat(returnStatus: true,
-                        script: 'docker rm -f %CONTAINER_NAME% 2>NUL')
+                    bat(
+                        returnStatus: true,
+                        script: 'docker rm -f %CONTAINER_NAME% 2>NUL'
+                    )
 
                     bat 'docker run -d --name %CONTAINER_NAME% -p %APP_PORT%:3000 %APP_IMAGE%'
                 }
@@ -93,7 +97,43 @@ pipeline {
             }
         }
 
-        stage('6 - Archive Artifacts') {
+        stage('6 - Docker Hub Push') {
+            when {
+                anyOf {
+                    branch 'dev'
+                    buildingTag()
+                }
+            }
+
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'taskmanager-dockerhub',
+                        usernameVariable: 'DOCKERHUB_USER',
+                        passwordVariable: 'DOCKERHUB_TOKEN'
+                    )
+                ]) {
+                    bat 'powershell -NoProfile -Command "$env:DOCKERHUB_TOKEN | docker login -u $env:DOCKERHUB_USER --password-stdin"'
+
+                    bat 'docker tag task-manager:ci-node22 mahaklii/task-manager:build-%BUILD_NUMBER%'
+                    bat 'docker tag task-manager:ci-node24 mahaklii/task-manager:node24-build-%BUILD_NUMBER%'
+
+                    bat 'docker push mahaklii/task-manager:build-%BUILD_NUMBER%'
+                    bat 'docker push mahaklii/task-manager:node24-build-%BUILD_NUMBER%'
+
+                    script {
+                        if (env.BRANCH_NAME == 'dev') {
+                            bat 'docker tag task-manager:ci-node22 mahaklii/task-manager:latest'
+                            bat 'docker push mahaklii/task-manager:latest'
+                        }
+                    }
+
+                    bat 'docker logout'
+                }
+            }
+        }
+
+        stage('7 - Archive Artifacts') {
             steps {
                 script {
                     writeFile(
@@ -104,6 +144,7 @@ Branch: ${env.BRANCH_NAME}
 Pull Request: ${env.CHANGE_ID ?: 'N/A'}
 Tag: ${env.TAG_NAME ?: 'N/A'}
 Docker Image: ${env.APP_IMAGE}
+Docker Hub: mahaklii/task-manager
 Result: PASSED
 """
                     )
@@ -116,11 +157,13 @@ Result: PASSED
             }
         }
 
-        stage('7 - Cleanup') {
+        stage('8 - Cleanup') {
             steps {
                 script {
-                    bat(returnStatus: true,
-                        script: 'docker rm -f %CONTAINER_NAME% 2>NUL')
+                    bat(
+                        returnStatus: true,
+                        script: 'docker rm -f %CONTAINER_NAME% 2>NUL'
+                    )
                 }
             }
         }
@@ -129,8 +172,10 @@ Result: PASSED
     post {
         always {
             script {
-                bat(returnStatus: true,
-                    script: 'docker rm -f %CONTAINER_NAME% 2>NUL')
+                bat(
+                    returnStatus: true,
+                    script: 'docker rm -f %CONTAINER_NAME% 2>NUL'
+                )
 
                 archiveArtifacts(
                     artifacts: 'artifacts/**',
